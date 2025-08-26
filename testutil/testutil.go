@@ -23,7 +23,7 @@ const (
 // Create a struct that stores all these values:
 type TestEnv struct {
 	MySqlContainer                      string
-	MySqlPort, DuckPort, DuckPgPort     int
+	MySqlPort, DuckPort int
 	DuckProcess                         *os.Process
 	DuckLogFilePath, OldDuckLogFilePath string
 	DuckLogFile, MysqlLogFile           *os.File
@@ -62,10 +62,7 @@ func StartDuckSqlServer(t *testing.T, dir string, persistentSystemVars map[strin
 	if testEnv.DuckPort < 1 {
 		testEnv.DuckPort = FindFreePort()
 	}
-	if testEnv.DuckPgPort < 1 {
-		testEnv.DuckPgPort = FindFreePort()
-	}
-	fmt.Printf("Starting MyDuck on port: %d, PgPort: %d, with data dir %s\n", testEnv.DuckPort, testEnv.DuckPgPort, dir)
+	fmt.Printf("Starting MyDuck on port: %d, with data dir %s\n", testEnv.DuckPort, dir)
 
 	// take the CWD and move up four directories to find the go directory
 	if testEnv.OriginalWorkingDir == "" {
@@ -84,7 +81,7 @@ func StartDuckSqlServer(t *testing.T, dir string, persistentSystemVars map[strin
 	args := []string{"go", "run", ".",
 		fmt.Sprintf("--port=%v", testEnv.DuckPort),
 		fmt.Sprintf("--datadir=%s", dir),
-		fmt.Sprintf("--pg-port=%v", testEnv.DuckPgPort),
+
 		"--default-time-zone=UTC",
 		"--loglevel=4", // 4: INFO, 5: DEBUG, 6: TRACE
 	}
@@ -144,7 +141,7 @@ func StartDuckSqlServer(t *testing.T, dir string, persistentSystemVars map[strin
 	}
 
 	//mustCreateReplicatorUser(testEnv.MyDuckServer)
-	fmt.Printf("MyDuck server started on port %v and pg port %v\n", testEnv.DuckPort, testEnv.DuckPgPort)
+	fmt.Printf("MyDuck server started on port %v\n", testEnv.DuckPort)
 
 	testEnv.DuckProcess = cmd.Process
 	return nil

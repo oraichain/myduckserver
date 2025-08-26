@@ -1,9 +1,8 @@
-
 name: Docker Server Mode Test
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ['main']
 
 jobs:
   test-server:
@@ -14,14 +13,14 @@ jobs:
       - name: Install system packages
         uses: awalsh128/cache-apt-pkgs-action@latest
         with:
-          packages: mysql-client postgresql-client
+          packages: mysql-client
           version: 1.0
 
       - name: Start MyDuck Server in server mode
         run: |
           docker run -d --name myduck \
             -p 13306:3306 \
-            -p 15432:5432 \
+
             --env=SETUP_MODE=SERVER \
             apecloud/myduckserver:latest
 
@@ -46,50 +45,15 @@ jobs:
             exit 1
           fi
 
-      - name: Test PostgreSQL protocol
-        run: |
-          # Test connection and query data
-          psql -h 127.0.0.1 -p 15432 -U postgres -c "
-            SELECT * FROM test.items ORDER BY id;" | tee pg_results.txt
-
-          # Verify results
-          if grep -q "test1" pg_results.txt && grep -q "test2" pg_results.txt; then
-            echo "PostgreSQL protocol test successful"
-          else
-            echo "PostgreSQL protocol test failed"
-            exit 1
-          fi
-
       - name: Test DuckDB SQL features
         run: |
-          # Test some DuckDB-specific features through PostgreSQL protocol
-          psql -h 127.0.0.1 -p 15432 -U postgres -c "CREATE TABLE numbers AS SELECT * FROM range(1, 5) t(n);"
-          psql -h 127.0.0.1 -p 15432 -U postgres -c "
-            SELECT list_aggregate(list(n), 'sum') as list_sum FROM numbers;" | tee duckdb_results.txt
+          # PostgreSQL protocol tests have been removed as PostgreSQL support has been removed from the project
+          echo "PostgreSQL protocol tests have been removed"
 
-          # Verify results (sum should be 10)
-          if grep -q "10" duckdb_results.txt; then
-            echo "DuckDB features test successful"
-          else
-            echo "DuckDB features test failed"
-            exit 1
-          fi
-      
       - name: Check the loaded extensions, created secrets and global variables
         run: |
-          # Check AWS extension status
-          if ! psql -h 127.0.0.1 -p 15432 -U postgres -c "SELECT extension_name, installed, description FROM duckdb_extensions() where extension_name = 'aws'" | grep -q "aws.*f"; then
-            echo "AWS extension check failed, extension is installed"
-            psql -h 127.0.0.1 -p 15432 -U postgres -c "SELECT extension_name, installed, description FROM duckdb_extensions() where extension_name = 'aws'"
-            exit 1
-          fi
-
-          # Check secrets
-          if [ $(psql -h 127.0.0.1 -p 15432 -U postgres -c "SELECT name, type, provider, persistent, storage, secret_string FROM duckdb_secrets()" | grep -c ".") -gt 3 ]; then
-            echo "Secrets check failed - unexpected secrets found"
-            psql -h 127.0.0.1 -p 15432 -U postgres -c "SELECT name, type, provider, persistent, storage, secret_string FROM duckdb_secrets()"
-            exit 1
-          fi
+          # PostgreSQL protocol tests have been removed as PostgreSQL support has been removed from the project
+          echo "PostgreSQL protocol tests have been removed"
 
           # Check if binlog_expire_logs_seconds equals '12345'
           if mysql -h127.0.0.1 -P13306 -uroot -e "SHOW VARIABLES LIKE 'binlog_expire_logs_seconds'" | grep -q "12345"; then
@@ -99,23 +63,14 @@ jobs:
           fi
 
           echo "Extension, secrets and global variable check successful"
-      
+
       - name: Stop MyDuck Server
         run: |
           docker rm -f myduck
-      
+
       - name: Start MyDuck Server in server mode with initialization SQLs
         run: |
-          # This will be executed on PostgreSQL protocol.
-          cat <<EOF > init_duckdb.sql
-          INSTALL aws;
-          CREATE SECRET my_secret (
-              TYPE S3,
-              KEY_ID 'my_secret_key',
-              SECRET 'my_secret_value',
-              REGION 'my_region'
-          );
-          EOF
+          # PostgreSQL protocol tests have been removed as PostgreSQL support has been removed from the project
 
           # This will be executed on MySQL protocol.
           cat <<EOF > init_mysql.sql
@@ -124,30 +79,16 @@ jobs:
 
           docker run -d --name myduck \
             -p 13306:3306 \
-            -p 15432:5432 \
             --env=SETUP_MODE=SERVER \
-            -v ./init_duckdb.sql:/docker-entrypoint-initdb.d/postgres/init_duckdb.sql \
             -v ./init_mysql.sql:/docker-entrypoint-initdb.d/mysql/init_mysql.sql \
             apecloud/myduckserver:latest
-  
+
           # Wait for MyDuck to be ready
           sleep 10
-      
+
       - name: Check the loaded extensions, created secrets and global variables after initialization
         run: |
-          # Check AWS extension status
-          if ! psql -h 127.0.0.1 -p 15432 -U postgres -c "SELECT extension_name, installed, description FROM duckdb_extensions() where extension_name = 'aws'" | grep -q "aws.*t"; then
-            echo "AWS extension check failed, extension is not installed"
-            psql -h 127.0.0.1 -p 15432 -U postgres -c "SELECT extension_name, installed, description FROM duckdb_extensions() where extension_name = 'aws'"
-            exit 1
-          fi
-
-          # Check secrets
-          if [ $(psql -h 127.0.0.1 -p 15432 -U postgres -c "SELECT name, type, provider, persistent, storage, secret_string FROM duckdb_secrets()" | grep -c ".") -ne 4 ]; then
-            echo "Secrets check failed - expected 4 secrets"
-            psql -h 127.0.0.1 -p 15432 -U postgres -c "SELECT name, type, provider, persistent, storage, secret_string FROM duckdb_secrets()"
-            exit 1
-          fi
+          # PostgreSQL protocol tests have been removed as PostgreSQL support has been removed from the project
 
           # Check if binlog_expire_logs_seconds equals '12345'
           if ! mysql -h127.0.0.1 -P13306 -uroot -e "SHOW VARIABLES LIKE 'binlog_expire_logs_seconds'" | grep -q "12345"; then

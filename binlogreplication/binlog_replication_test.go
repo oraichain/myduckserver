@@ -39,7 +39,7 @@ import (
 )
 
 var mySqlContainer string
-var mySqlPort, duckPort, duckPgPort int
+var mySqlPort, duckPort int
 var primaryDatabase, replicaDatabase *sqlx.DB
 var duckProcess *os.Process
 var duckLogFilePath, oldDuckLogFilePath string
@@ -105,7 +105,7 @@ func setupTestEnv(testEnv *testutil.TestEnv) {
 	testEnv.MySqlContainer = mySqlContainer
 	testEnv.MySqlPort = mySqlPort
 	testEnv.DuckPort = duckPort
-	testEnv.DuckPgPort = duckPgPort
+
 	testEnv.MyDuckServer = replicaDatabase
 	testEnv.DuckProcess = duckProcess
 	testEnv.DuckLogFilePath = duckLogFilePath
@@ -120,7 +120,7 @@ func loadEnvFromTestEnv(testEnv *testutil.TestEnv) {
 	mySqlContainer = testEnv.MySqlContainer
 	mySqlPort = testEnv.MySqlPort
 	duckPort = testEnv.DuckPort
-	duckPgPort = testEnv.DuckPgPort
+
 	replicaDatabase = testEnv.MyDuckServer
 	duckProcess = testEnv.DuckProcess
 	duckLogFilePath = testEnv.DuckLogFilePath

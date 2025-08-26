@@ -29,17 +29,13 @@ import (
 	"github.com/apecloud/myduckserver/catalog"
 	"github.com/apecloud/myduckserver/flightsqlserver"
 	"github.com/apecloud/myduckserver/myfunc"
-	"github.com/apecloud/myduckserver/pgserver"
-	"github.com/apecloud/myduckserver/pgserver/logrepl"
-	"github.com/apecloud/myduckserver/pgserver/pgconfig"
+
 	"github.com/apecloud/myduckserver/plugin"
 	"github.com/apecloud/myduckserver/replica"
 	"github.com/apecloud/myduckserver/transpiler"
 	sqle "github.com/dolthub/go-mysql-server"
-	"github.com/dolthub/go-mysql-server/memory"
 	"github.com/dolthub/go-mysql-server/server"
 	"github.com/dolthub/go-mysql-server/sql"
-	"github.com/dolthub/vitess/go/mysql"
 	_ "github.com/marcboeker/go-duckdb"
 	"github.com/sirupsen/logrus"
 )
@@ -56,9 +52,7 @@ var (
 
 	replicaOptions replica.ReplicaOptions
 
-	postgresPort = 5432
 
-	// Shared between the MySQL and Postgres servers.
 	superuserPassword = ""
 
 	defaultTimeZone = ""
@@ -93,7 +87,7 @@ func init() {
 	flag.StringVar(&replicaOptions.ReportUser, "report-user", replicaOptions.ReportUser, "The account user name of the replica to be reported to the source during replica registration.")
 	flag.StringVar(&replicaOptions.ReportPassword, "report-password", replicaOptions.ReportPassword, "The account password of the replica to be reported to the source during replica registration.")
 
-	flag.IntVar(&postgresPort, "pg-port", postgresPort, "The port to bind to for PostgreSQL wire protocol.")
+
 	flag.StringVar(&defaultTimeZone, "default-time-zone", defaultTimeZone, "The default time zone to use.")
 
 	flag.StringVar(&restoreFile, "restore-file", restoreFile, "The file to restore from.")
@@ -167,33 +161,7 @@ func main() {
 		logrus.WithError(err).Fatalln("Failed to create MySQL-protocol server")
 	}
 
-	if postgresPort > 0 {
-		pgServer, err := pgserver.NewServer(
-			provider,
-			address, postgresPort,
-			superuserPassword,
-			func() *sql.Context {
-				session := backend.NewSession(memory.NewSession(sql.NewBaseSession(), provider), provider)
-				return sql.NewContext(context.Background(), sql.WithSession(session))
-			},
-			pgserver.WithEngine(myServer.Engine),
-			pgserver.WithSessionManager(myServer.SessionManager()),
-			pgserver.WithConnID(&myServer.Listener.(*mysql.Listener).ConnectionID), // Shared connection ID counter
-		)
-		if err != nil {
-			logrus.WithError(err).Fatalln("Failed to create Postgres-protocol server")
-		}
 
-		// Check if there is a replication subscription and start replication if there is.
-		err = logrepl.UpdateSubscriptions(pgServer.NewInternalCtx())
-		if err != nil {
-			logrus.WithError(err).Warnln("Failed to update subscriptions")
-		}
-
-		// Load the configuration for the Postgres server.
-		pgconfig.Init()
-		go pgServer.Start()
-	}
 
 	if flightsqlPort > 0 {
 
@@ -244,15 +212,9 @@ func executeRestoreIfNeeded() {
 		}
 	}
 
-	msg, err := pgserver.ExecuteRestore(
-		defaultDb,
-		dataDirectory,
-		defaultDb+".db",
-		restoreFile,
-		restoreEndpoint,
-		restoreAccessKeyId,
-		restoreSecretAccessKey,
-	)
+	// PostgreSQL restore functionality has been removed
+	msg := "PostgreSQL restore functionality has been removed"
+	err := fmt.Errorf("PostgreSQL restore functionality has been removed")
 	if err != nil {
 		logrus.WithError(err).Fatalln("Failed to execute restore:", msg)
 	}

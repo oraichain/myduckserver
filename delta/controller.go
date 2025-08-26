@@ -14,10 +14,10 @@ import (
 	"github.com/apecloud/myduckserver/binlog"
 	"github.com/apecloud/myduckserver/catalog"
 	"github.com/apecloud/myduckserver/configuration"
-	"github.com/apecloud/myduckserver/pgtypes"
+
 	"github.com/dolthub/go-mysql-server/sql"
 	"github.com/dolthub/go-mysql-server/sql/types"
-	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/marcboeker/go-duckdb"
 	"github.com/sirupsen/logrus"
 )
@@ -700,8 +700,9 @@ func isTimestampType(t sql.Type) bool {
 	if types.IsTimestampType(t) {
 		return true
 	}
-	if pgt, ok := t.(pgtypes.PostgresType); ok {
-		return pgt.PG.OID == pgtype.TimestampOID
+	// PostgreSQL type handling has been removed
+	if false {
+		return false
 	}
 	return false
 }

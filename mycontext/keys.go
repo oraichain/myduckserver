@@ -10,7 +10,7 @@ const (
 	FrontendQueryOrigin QueryOriginKind = iota
 	InternalQueryOrigin
 	MySQLReplicationQueryOrigin
-	PostgresReplicationQueryOrigin
+
 )
 
 var queryOriginKey = QueryOriginKey{}
@@ -28,7 +28,7 @@ func QueryOrigin(ctx context.Context) QueryOriginKind {
 
 func IsReplicationQuery(ctx context.Context) bool {
 	switch QueryOrigin(ctx) {
-	case MySQLReplicationQueryOrigin, PostgresReplicationQueryOrigin:
+	case MySQLReplicationQueryOrigin:
 		return true
 	default:
 		return false
