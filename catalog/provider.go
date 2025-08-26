@@ -186,6 +186,69 @@ func (prov *DatabaseProvider) initCatalog() error {
 		}
 	}
 
+	// 	// Special handling for pg_class to populate with real table metadata
+	// 	_, err := prov.storage.ExecContext(
+	// 		context.Background(),
+	// 		`INSERT OR REPLACE INTO __sys__.pg_class (
+	//     oid, relname, relnamespace, reltype, reloftype, relowner, relam,
+	//     relfilenode, reltablespace, relpages, reltuples, relallvisible,
+	//     reltoastrelid, relhasindex, relisshared, relpersistence, relkind,
+	//     relnatts, relchecks, relhasrules, relhastriggers, relhassubclass,
+	//     relrowsecurity, relforcerowsecurity, relispopulated, relreplident,
+	//     relispartition, relrewrite, relfrozenxid, relminmxid, relacl,
+	//     reloptions, relpartbound
+	// )
+	// SELECT
+	//     CAST(hash(t.table_schema || '.' || t.table_name) AS BIGINT) AS oid,
+	//     t.table_name AS relname,
+	//     COALESCE(n.oid, 0) AS relnamespace,
+	//     0 AS reltype,
+	//     0 AS reloftype,
+	//     10 AS relowner,
+	//     2 AS relam,
+	//     0 AS relfilenode,
+	//     0 AS reltablespace,
+	//     0 AS relpages,
+	//     COALESCE(dt.estimated_size, -1)::FLOAT AS reltuples,
+	//     0 AS relallvisible,
+	//     0 AS reltoastrelid,
+	//     false AS relhasindex,
+	//     false AS relisshared,
+	//     CASE WHEN dt.temporary THEN 't' ELSE 'p' END AS relpersistence,
+	//     CASE t.table_type WHEN 'BASE TABLE' THEN 'r' WHEN 'VIEW' THEN 'v' ELSE 'r' END AS relkind,
+	//     (SELECT COUNT(*) FROM information_schema.columns c
+	//         WHERE c.table_schema = t.table_schema AND c.table_name = t.table_name
+	//     )::SMALLINT AS relnatts,
+	//     0 AS relchecks,
+	//     false AS relhasrules,
+	//     false AS relhastriggers,
+	//     false AS relhassubclass,
+	//     false AS relrowsecurity,
+	//     false AS relforcerowsecurity,
+	//     true AS relispopulated,
+	//     'd' AS relreplident,
+	//     false AS relispartition,
+	//     0 AS relrewrite,
+	//     0 AS relfrozenxid,
+	//     0 AS relminmxid,
+	//     NULL AS relacl,
+	//     NULL AS reloptions,
+	//     NULL AS relpartbound
+	// FROM information_schema.tables t
+	// LEFT JOIN (
+	//     SELECT schema_name, table_name, estimated_size, temporary
+	//     FROM duckdb_tables()
+	// ) dt
+	// ON t.table_schema = dt.schema_name AND t.table_name = dt.table_name
+	// LEFT JOIN __sys__.pg_namespace n
+	// ON n.nspname = t.table_schema
+	// WHERE t.table_schema NOT IN ('information_schema', 'pg_catalog', '__sys__');
+	// `,
+	// 	)
+	// 	if err != nil {
+	// 		return fmt.Errorf("failed to populate pg_class with table metadata: %w", err)
+	// 	}
+
 	for _, v := range InternalViews {
 		if _, err := prov.storage.ExecContext(
 			context.Background(),
@@ -244,6 +307,7 @@ func (prov *DatabaseProvider) initCatalog() error {
 	if err != nil {
 		logrus.WithError(err).Fatalln("Failed to create the `public` schema")
 	}
+
 	return nil
 }
 

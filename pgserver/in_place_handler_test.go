@@ -3,6 +3,7 @@ package pgserver
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strconv"
 	"testing"
 
@@ -15,6 +16,17 @@ type FuncReplacementExecution struct {
 	SQL      string
 	Expected [][]string
 	WantErr  bool
+}
+
+func TestConversion(t *testing.T) {
+	sqlStr := `select string_agg(word, ',') from pg_catalog.pg_get_keywords() where word <> ALL ('{select,insert,update,delete}'::text[])`
+	needConvert := regexp.MustCompile(`<>\s*ALL\s*\(\s*'\{([^}]*)\}'::text\[\]\s*\)`).MatchString(sqlStr)
+
+	require.True(t, needConvert)
+
+	fixedSql := allArrayToNotIn(sqlStr)
+	require.Equal(t, `select string_agg(word, ',') from pg_catalog.pg_get_keywords() where word NOT IN ('select', 'insert', 'update', 'delete')`, fixedSql)
+
 }
 
 func TestFuncReplacement(t *testing.T) {

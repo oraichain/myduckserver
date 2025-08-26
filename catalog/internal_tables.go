@@ -169,6 +169,12 @@ var InternalTables = struct {
 	PGClass           InternalTable
 	PGNamespace       InternalTable
 	PGMatViews        InternalTable
+	PGKeywords        InternalTable
+	PGRoles           InternalTable
+	PGShDescription   InternalTable
+	PGConversion      InternalTable
+	PGInherits        InternalTable
+	PGTablespace      InternalTable
 }{
 	PersistentVariable: InternalTable{
 		Schema:       "__sys__",
@@ -655,6 +661,119 @@ var InternalTables = struct {
 			"ispopulated BOOLEAN, " +
 			"definition TEXT",
 	},
+
+	PGKeywords: InternalTable{
+		Schema: "__sys__",
+		Name:   "pg_get_keywords",
+		KeyColumns: []string{
+			"word",
+		},
+		ValueColumns: []string{
+			"catcode",
+			"barelabel",
+		},
+		DDL: "word TEXT PRIMARY KEY, catcode TEXT, barelabel BOOLEAN",
+		InitialData: [][]any{
+			{"select", "R", false},
+			{"insert", "R", false},
+			{"update", "R", false},
+			{"delete", "R", false},
+			// add more keywords if needed
+		},
+	},
+
+	PGRoles: InternalTable{
+		Schema: "__sys__",
+		Name:   "pg_roles",
+		KeyColumns: []string{
+			"oid",
+		},
+		ValueColumns: []string{
+			"rolname",
+			"rolsuper",
+			"rolinherit",
+			"rolcreaterole",
+			"rolcreatedb",
+			"rolcanlogin",
+			"rolreplication",
+			"rolconnlimit",
+			"rolpassword",
+			"rolvaliduntil",
+		},
+		DDL: "oid INTEGER PRIMARY KEY, rolname TEXT, rolsuper BOOLEAN, rolinherit BOOLEAN, rolcreaterole BOOLEAN, rolcreatedb BOOLEAN, rolcanlogin BOOLEAN, rolreplication BOOLEAN, rolconnlimit INTEGER, rolpassword TEXT, rolvaliduntil TIMESTAMP",
+		InitialData: [][]any{
+			{10, "duckdb_admin", true, true, true, true, true, true, -1, nil, nil},
+		},
+	},
+	PGShDescription: InternalTable{
+		Schema:       "__sys__",
+		Name:         "pg_shdescription",
+		KeyColumns:   []string{"objoid"},
+		ValueColumns: []string{"description"},
+		DDL:          "objoid BIGINT PRIMARY KEY, description TEXT",
+		InitialData: [][]any{
+			{10, "Superuser role"}, // oid 10 matches duckdb_admin
+		}, // optional: prefill with data if needed
+	},
+	PGConversion: InternalTable{
+		Schema: "__sys__",
+		Name:   "pg_conversion",
+		KeyColumns: []string{
+			"connamespace",
+			"conname",
+		},
+		ValueColumns: []string{
+			"contype",
+			"conowner",
+			"conforencoding",
+			"contoencoding",
+			"condefault",
+		},
+		DDL: "connamespace BIGINT, " +
+			"conname VARCHAR, " +
+			"contype CHAR, " +
+			"conowner BIGINT, " +
+			"conforencoding INTEGER, " +
+			"contoencoding INTEGER, " +
+			"condefault BOOLEAN",
+		InitialData: [][]any{
+			// optional: prefill with common conversions if needed
+		},
+	},
+	PGInherits: InternalTable{
+		Schema: "__sys__",
+		Name:   "pg_inherits",
+		KeyColumns: []string{
+			"inhrelid",
+			"inhparent",
+			"inhseqno",
+		},
+		ValueColumns: []string{
+			"inhrelid",
+			"inhparent",
+			"inhseqno",
+		},
+		DDL: "inhrelid BIGINT NOT NULL, inhparent BIGINT NOT NULL, inhseqno INTEGER NOT NULL, PRIMARY KEY (inhrelid, inhparent, inhseqno)",
+	},
+	PGTablespace: InternalTable{
+		Schema:     "__sys__",
+		Name:       "pg_tablespace",
+		KeyColumns: []string{"oid"},
+		ValueColumns: []string{
+			"spcname",
+			"spcowner",
+			"spclocation",
+			"spcacl",
+		},
+		DDL: "oid BIGINT PRIMARY KEY, " +
+			"spcname VARCHAR NOT NULL, " +
+			"spcowner BIGINT, " +
+			"spclocation VARCHAR, " +
+			"spcacl TEXT",
+		InitialData: [][]any{
+			{1, "pg_default", 10, "", nil}, // default tablespace
+		},
+	},
 }
 
 var internalTables = []InternalTable{
@@ -669,6 +788,12 @@ var internalTables = []InternalTable{
 	InternalTables.PGClass,
 	InternalTables.PGNamespace,
 	InternalTables.PGMatViews,
+	InternalTables.PGKeywords,
+	InternalTables.PGRoles,
+	InternalTables.PGShDescription,
+	InternalTables.PGConversion,
+	InternalTables.PGInherits,
+	InternalTables.PGTablespace,
 }
 
 func GetInternalTables() []InternalTable {

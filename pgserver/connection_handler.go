@@ -471,7 +471,7 @@ func (h *ConnectionHandler) handleQuery(message *pgproto3.Query) (endOfMessages 
 		return true, err
 	}
 
-	statements, err := h.convertQuery(message.String)
+	statements, err := h.convertQuery(message.String, removeLocaleProvider, removeLocale)
 	if err != nil {
 		return true, err
 	}

@@ -143,6 +143,35 @@ type SelectionConversion struct {
 var selectionConversions = []SelectionConversion{
 	{
 		needConvert: func(query *ConvertedStatement) bool {
+			return strings.Contains(query.String, "pg_catalog.pg_encoding_to_char")
+		},
+		doConvert: func(h *ConnectionHandler, query *ConvertedStatement) error {
+			query.String = strings.ReplaceAll(query.String, "pg_catalog.pg_encoding_to_char", "__sys__.pg_encoding_to_char")
+			return nil
+		},
+	},
+	{
+		needConvert: func(query *ConvertedStatement) bool {
+			return strings.Contains(query.String, ",pg_tablespace_location")
+		},
+		doConvert: func(h *ConnectionHandler, query *ConvertedStatement) error {
+			query.String = strings.ReplaceAll(query.String, ",pg_tablespace_location", ",__sys__.pg_tablespace_location")
+			return nil
+		},
+	},
+	{
+		needConvert: func(query *ConvertedStatement) bool {
+			sqlStr := RemoveComments(query.String)
+			return pgIsNotInRegex.MatchString(sqlStr)
+		},
+		doConvert: func(h *ConnectionHandler, query *ConvertedStatement) error {
+			sqlStr := query.String
+			query.String = allArrayToNotIn(sqlStr)
+			return nil
+		},
+	},
+	{
+		needConvert: func(query *ConvertedStatement) bool {
 			sql := RemoveComments(query.String)
 			// TODO(sean): Evaluate the conditions by iterating over the AST.
 			return pgIsInRecoveryRegex.MatchString(sql)
@@ -289,8 +318,7 @@ var inPlaceHandlers = map[string]InPlaceHandler{
 			convertedStatement := query
 			for _, conv := range selectionConversions {
 				if conv.needConvert(&convertedStatement) {
-					var err error
-					err = conv.doConvert(h, &convertedStatement)
+					err := conv.doConvert(h, &convertedStatement)
 					if err != nil {
 						return false, err
 					}
@@ -342,20 +370,13 @@ var inPlaceHandlers = map[string]InPlaceHandler{
 			case *tree.SetVar:
 				key := strings.ToLower(stmt.Name)
 				if key == "database" {
-					// This is the statement of `USE xxx`, which is used for changing the schema.
-					// Route it to the engine directly.
 					return false, nil
 				}
 				if !pgconfig.IsValidPostgresConfigParameter(key) {
-					// This is a configuration of DuckDB, it should be bypassed to DuckDB
 					return false, nil
-				}
-				if len(stmt.Values) > 1 {
-					return false, fmt.Errorf("error: invalid set statement: %v", query.String)
 				}
 				return true, nil
 			case *tree.SetSessionCharacteristics:
-				// This is a statement of `SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL xxx`.
 				return true, nil
 			}
 			return false, nil
@@ -364,41 +385,66 @@ var inPlaceHandlers = map[string]InPlaceHandler{
 			var key string
 			var value any
 			var isDefault bool
+			var v any
+
 			switch stmt := query.AST.(type) {
 			case *tree.SetVar:
 				key = strings.ToLower(stmt.Name)
-				value = stmt.Values[0]
-				_, isDefault = value.(tree.DefaultVal)
+
+				if key == "search_path" {
+					parts := make([]string, 0, len(stmt.Values))
+					for _, val := range stmt.Values {
+						switch pv := val.(type) {
+						case *tree.UnresolvedName:
+							if pv.NumParts == 1 && pv.Parts[0] == "$user" {
+								parts = append(parts, "$user")
+							} else {
+								// Convert each NamePart to string
+								nameParts := make([]string, len(pv.Parts))
+								for i, np := range pv.Parts {
+									nameParts[i] = string(np)
+								}
+								parts = append(parts, strings.Join(nameParts, "."))
+							}
+						case *tree.StrVal:
+							parts = append(parts, pv.RawString())
+						default:
+							parts = append(parts, fmt.Sprintf("%v", pv))
+						}
+					}
+					v = strings.Join(parts, ",")
+					isDefault = false
+				} else {
+					if len(stmt.Values) != 1 {
+						return false, fmt.Errorf("error: invalid set statement: %v", query.String)
+					}
+					value = stmt.Values[0]
+					_, isDefault = value.(tree.DefaultVal)
+
+					switch val := value.(type) {
+					case *tree.UnresolvedName:
+						if val.NumParts != 1 {
+							return false, fmt.Errorf("error: invalid value in set statement: %v", query.String)
+						}
+						v = string(val.Parts[0])
+					case *tree.StrVal:
+						v = val.RawString()
+					default:
+						v = fmt.Sprintf("%v", val)
+					}
+				}
+
 			case *tree.SetSessionCharacteristics:
-				// This is a statement of `SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL xxx`.
 				key = "default_transaction_isolation"
-				value = strings.ReplaceAll(stmt.Modes.Isolation.String(), " ", "-")
+				v = strings.ReplaceAll(stmt.Modes.Isolation.String(), " ", "-")
 				isDefault = false
+
 			default:
 				return false, fmt.Errorf("error: invalid set statement: %v", query.String)
 			}
 
-			if key == "database" {
-				// This is the statement of `USE xxx`, which is used for changing the schema.
-				// Route it to the engine directly.
+			if key == "database" || !pgconfig.IsValidPostgresConfigParameter(key) {
 				return false, nil
-			}
-			if !pgconfig.IsValidPostgresConfigParameter(key) {
-				// This is a configuration of DuckDB, it should be bypassed to DuckDB
-				return false, nil
-			}
-
-			var v any
-			switch val := value.(type) {
-			case *tree.UnresolvedName:
-				if val.NumParts != 1 {
-					return false, fmt.Errorf("error: invalid value in set statement: %v", query.String)
-				}
-				v = val.Parts[0]
-			case *tree.StrVal:
-				v = val.RawString()
-			default:
-				v = fmt.Sprintf("%v", val)
 			}
 
 			return h.setPgSessionVar(key, v, isDefault, "SET")

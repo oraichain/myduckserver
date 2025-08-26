@@ -85,4 +85,18 @@ GROUP BY
 ORDER BY
     t.table_oid;`,
 	},
+	{
+		Schema: "__sys__",
+		Name:   "pg_tables", // new view for listing tables in a schema
+		DDL: `SELECT
+    t.table_schema AS schemaname,
+    t.table_name AS tablename,
+    CASE t.table_type
+        WHEN 'BASE TABLE' THEN 'r'
+        WHEN 'VIEW' THEN 'v'
+        ELSE 'r'
+    END AS relkind
+FROM information_schema.tables t
+WHERE t.table_schema = 'public'; -- or any schema you want`,
+	},
 }

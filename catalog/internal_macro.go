@@ -80,6 +80,17 @@ var InternalMacros = []InternalMacro{
 		},
 	},
 	{
+		Schema:       "pg_catalog",
+		Name:         "pg_get_partkeydef",
+		IsTableMacro: false,
+		Definitions: []MacroDefinition{
+			{
+				Params: []string{"relation_oid"},
+				DDL:    `''`, // return empty string for now; or generate a dummy value
+			},
+		},
+	},
+	{
 		Schema:       SchemaNameSYS,
 		Name:         MacroNameMyListContains,
 		IsTableMacro: false,
@@ -103,6 +114,67 @@ var InternalMacros = []InternalMacro{
 			{
 				Params: []string{"l"},
 				DDL:    `regexp_split_to_array(l::VARCHAR, '[{},\s]+')`,
+			},
+		},
+	},
+	{
+		Schema:       SchemaNameSYS, // map pg_catalog functions to __sys__
+		Name:         "pg_encoding_to_char",
+		IsTableMacro: false,
+		Definitions: []MacroDefinition{
+			{
+				Params: []string{"encoding"},
+				DDL: `CASE
+	WHEN encoding = 6 THEN 'UTF8'
+	WHEN encoding = 7 THEN 'SQL_ASCII'
+	WHEN encoding = 8 THEN 'LATIN1'
+	-- Add more mappings if needed
+	ELSE 'UNKNOWN'
+	END`,
+			},
+		},
+	},
+	{
+		Schema:       "pg_catalog",
+		Name:         "pg_total_relation_size",
+		IsTableMacro: false,
+		Definitions: []MacroDefinition{
+			{
+				Params: []string{"relation_oid"},
+				DDL:    `0`, // return 0 for now; could later compute a fake or actual size
+			},
+		},
+	},
+	{
+		Schema:       "pg_catalog",
+		Name:         "pg_relation_size",
+		IsTableMacro: false,
+		Definitions: []MacroDefinition{
+			{
+				Params: []string{"relation_oid"},
+				DDL:    `0`, // return 0 for now
+			},
+		},
+	},
+	{
+		Schema:       SchemaNameSYS, // map pg_catalog functions to __sys__
+		Name:         "pg_tablespace_location",
+		IsTableMacro: false, // scalar function
+		Definitions: []MacroDefinition{
+			{
+				Params: []string{"tablespace_oid"},
+				DDL:    `0`,
+			},
+		},
+	},
+	{
+		Schema:       SchemaNameSYS, // map pg_catalog functions to __sys__
+		Name:         "pg_get_keywords",
+		IsTableMacro: true, // table macro
+		Definitions: []MacroDefinition{
+			{
+				Params: []string{},
+				DDL:    `SELECT word, catcode, barelabel FROM __sys__.pg_get_keywords()`,
 			},
 		},
 	},
