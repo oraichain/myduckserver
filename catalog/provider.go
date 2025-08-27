@@ -88,7 +88,7 @@ func NewDBProvider(defaultTimeZone, dataDir, defaultDB string, httpServerPort in
 		bootQueries = append(bootQueries,
 			"INSTALL httpserver FROM community",
 			"LOAD httpserver",
-			fmt.Sprintf("SELECT httpserve_start('localhost', %d, '%s')", httpServerPort, httpSeverSecret),
+			fmt.Sprintf("SELECT httpserve_start('0.0.0.0', %d, '%s')", httpServerPort, httpSeverSecret),
 		)
 	}
 
