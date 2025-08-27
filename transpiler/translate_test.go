@@ -16,11 +16,10 @@ func TestTranslate(t *testing.T) {
 		expected string
 	}{
 
-		// fixme: it seems AUTO_INCREMENT is not supported by duckdb
 		{
 			name:     "Simple CREATE TABLE with AUTO_INCREMENT",
 			input:    "CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY)",
-			expected: "CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY)",
+			expected: "CREATE TABLE users (id INT PRIMARY KEY)",
 		},
 		{
 			name:     "CREATE TABLE without AUTO_INCREMENT",
@@ -30,7 +29,7 @@ func TestTranslate(t *testing.T) {
 		{
 			name:     "CREATE TABLE with multiple columns",
 			input:    "CREATE TABLE products (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255))",
-			expected: "CREATE TABLE products (id INT AUTO_INCREMENT PRIMARY KEY, name TEXT(255))",
+			expected: "CREATE TABLE products (id INT PRIMARY KEY, name TEXT(255))",
 		},
 		{
 			name:     "CREATE TABLE with foreign key",
@@ -45,7 +44,7 @@ func TestTranslate(t *testing.T) {
 		{
 			name:     "multiple statements",
 			input:    "CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY); \n SELECT * FROM users WHERE id = 1",
-			expected: "CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY)",
+			expected: "CREATE TABLE users (id INT PRIMARY KEY)",
 		},
 	}
 
@@ -63,6 +62,28 @@ func TestTranslate(t *testing.T) {
 				t.Errorf("translate(%q) = %v; want %v", tc.input, trimmedResult, tc.expected)
 			}
 		})
+	}
+}
+
+func BenchmarkTranslate(b *testing.B) {
+	queries := []string{
+		"CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY)",
+		"CREATE TABLE orders (order_id INT PRIMARY KEY, user_id INT, FOREIGN KEY (user_id) REFERENCES users(id))",
+		"SELECT '\n' FROM users WHERE id = 1",
+		"INSERT INTO users (id, name) VALUES (1, 'Alice')",
+		"UPDATE users SET name = 'Bob' WHERE id = 2",
+		"SELECT * FROM users WHERE id = 42",
+	}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		// Cycle through queries
+		sql := queries[i%len(queries)]
+		result, err := TranslateWithSQLGlot(sql)
+		if err != nil {
+			b.Fatalf("translate returned error: %v", err)
+		}
+		_ = result
 	}
 }
 
