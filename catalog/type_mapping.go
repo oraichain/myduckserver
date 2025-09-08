@@ -270,6 +270,11 @@ func mysqlDataType(duckType AnnotatedDuckType, numericPrecision uint8, numericSc
 		}
 		return types.CreateDatetimeType(sqltypes.Timestamp, precision)
 
+	case "TIMESTAMP WITH TIME ZONE":
+		// MySQL has no direct equivalent.
+		// Map to TIMESTAMP (UTC) to preserve semantics.
+		return types.CreateDatetimeType(sqltypes.Timestamp, precision)
+
 	case "DATE":
 		return types.Date, nil
 	case "INTERVAL", "TIME":
